@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, precision_score,
+from sklearn.metrics import (classification_report, accuracy_score, confusion_matrix, f1_score, precision_score,
                              recall_score, roc_auc_score, roc_curve)
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.preprocessing import LabelEncoder, StandardScaler
@@ -55,7 +55,7 @@ models = {
     "Random Forest": RandomForestClassifier(n_estimators=200, random_state=42),
     "XGBoost": XGBClassifier(n_estimators=200, random_state=42),
 }
-metrics, rocs, cms = {}, {}, {}
+metrics, rocs, cms, reports, xgb_test_prob = {}, {}, {}, {}, None
 for name, m in models.items():
     m.fit(X_train_s, y_train)
     p = m.predict(X_test_s)
@@ -71,6 +71,10 @@ for name, m in models.items():
     idx = np.unique(np.linspace(0, len(fpr) - 1, min(60, len(fpr))).astype(int))
     rocs[name] = [[round(float(fpr[i]), 4), round(float(tpr[i]), 4)] for i in idx]
     cms[name] = confusion_matrix(y_test, p).tolist()
+    rep = classification_report(y_test, p, output_dict=True)
+    reports[name] = {k: {m: round(float(v), 4) for m, v in rep[k].items()} for k in ["0", "1", "macro avg", "weighted avg"]}
+    if name == "XGBoost":
+        xgb_test_prob = pr
     print(name, metrics[name])
 
 cv = {}
@@ -119,7 +123,39 @@ for c in ["TSH", "T3", "TT4", "T4U", "FTI"]:
     lab_by_class[c] = dict(healthy=round(float(work[work.has_disease == 0][c].median()), 3),
                            disease=round(float(work[work.has_disease == 1][c].median()), 3))
 
+# ---------- extra insights for the dashboard ----------
+CATS = [("Hyperthyroid", "ABCD"), ("Hypothyroid", "EFGH"), ("Binding protein", "IJ"), ("General health", "K"),
+        ("Replacement therapy", "LMN"), ("Antithyroid treatment", "OPQ"), ("Miscellaneous", "RST")]
+codes = raw["target"].astype(str)
+categories = [[n, int(codes.map(lambda c: c != "-" and c[0] in letters).sum())] for n, letters in CATS]
+categories.append(["No condition", int((codes == "-").sum())])
+num = ["age", "TSH", "T3", "TT4", "T4U", "FTI"]
+fstats = []
+for c in num:
+    col = raw[c]
+    fstats.append(dict(name=c, missing=int(col.isna().sum()), mean=round(float(col.mean()), 3), std=round(float(col.std()), 3),
+                       min=round(float(col.min()), 3), median=round(float(col.median()), 3), max=round(float(col.max()), 3)))
+cd = df.copy(); cd["Disease"] = y.values
+cd = cd[cd["age"] <= 100]
+corr_cols = num + ["Disease"]
+corr = cd[corr_cols].corr().round(3).values.tolist()
+sample = raw.sample(8, random_state=3)[["age", "sex", "on_thyroxine", "TSH", "T3", "TT4", "T4U", "FTI", "referral_source", "target"]]
+sample = sample.astype(object).where(pd.notna(sample), None).values.tolist()
+total_cells = raw.shape[0] * raw.shape[1]
+quality = dict(completeness=round(1 - raw.isna().sum().sum() / total_cells, 4),
+               completeness_no_tbg=round(1 - raw.drop(columns=["TBG"]).isna().sum().sum() / (raw.shape[0] * (raw.shape[1] - 1)), 4),
+               duplicates=int(raw.drop(columns=["patient_id"]).duplicated().sum()),
+               age_outliers=int((raw["age"] > 100).sum()))
+risk = dict(low=int((xgb_test_prob < 0.3).sum()), moderate=int(((xgb_test_prob >= 0.3) & (xgb_test_prob <= 0.7)).sum()),
+            high=int((xgb_test_prob > 0.7).sum()), avg=round(float(xgb_test_prob.mean()), 4))
+flag_rates = {}
+for f in ["on_thyroxine", "query_hypothyroid", "query_hyperthyroid", "thyroid_surgery", "goitre", "pregnant", "sick", "I131_treatment"]:
+    t = raw[f].astype(str) == "t"
+    flag_rates[f] = dict(healthy=round(float(t[codes == "-"].mean()), 4), disease=round(float(t[codes != "-"].mean()), 4))
+
 bundle = dict(
+    reports=reports, categories=categories, fstats=fstats, corr=dict(cols=corr_cols, m=corr), sample=sample,
+    quality=quality, risk=risk, flag_rates=flag_rates,
     columns=columns, encoders=encoders, medians=medians,
     scaler=dict(mean=scaler.mean_.tolist(), scale=scaler.scale_.tolist()),
     xgb=dict(base_margin=base_margin, trees=trees),
