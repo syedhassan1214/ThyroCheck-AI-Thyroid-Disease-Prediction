@@ -8,6 +8,17 @@ Instructors: Sir Asif Ahsan, Sir M. Ahsan Shakeel
 | Syed Hassan | 70149642 |
 | Syed Hubdar Haider | 70147610 |
 
+## Live dashboard
+**https://syedhassan1214.github.io/ThyroCheck-AI-Thyroid-Disease-Prediction/**
+
+A web dashboard (`index.html`) with the trained XGBoost model running fully in the browser (no server):
+- **Predict**: patient form with live probability gauge, risk level and the factors behind each prediction
+- **Model insights**: scorecard, ROC curves, confusion matrix, feature importance, cross-validation
+- **Dataset**: class balance, age and sex distribution, missing values, lab medians
+- Light/dark theme, works on mobile, prediction history with CSV export
+
+`build_model.py` retrains the models from `thyroidDF.csv` with the same steps as the notebook and exports the model for the dashboard.
+
 ## Problem
 Predict whether a patient has thyroid disease (1) or not (0) from age, sex, medical history and blood test results (TSH, T3, TT4, T4U, FTI).
 
