@@ -19,6 +19,9 @@ A web dashboard (`index.html`) with the trained XGBoost model running fully in t
 
 `build_model.py` retrains the models from `thyroidDF.csv` with the same steps as the notebook and exports the model for the dashboard.
 
+## Presentation
+[ThyroCheck_AI_Viva_Slides.pdf](ThyroCheck_AI_Viva_Slides.pdf): 8 slides for the project viva.
+
 ## Problem
 Predict whether a patient has thyroid disease (1) or not (0) from age, sex, medical history and blood test results (TSH, T3, TT4, T4U, FTI).
 
