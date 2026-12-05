@@ -208,6 +208,31 @@ tr.best td:first-child{font-weight:600}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .footer{margin-top:34px;color:var(--text-3);font-size:12.5px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.big-verdict{display:flex;gap:14px;align-items:center;padding:16px;border-radius:16px;margin-bottom:6px;border:1px solid var(--line);background:var(--panel-2)}
+.big-verdict .bv-ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--line);color:var(--text-2)}
+.big-verdict .bv-ic svg{width:28px;height:28px}
+.bv-k{font-size:12px;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.bv-v{font-family:var(--display);font-size:22px;font-weight:700;line-height:1.2;margin-top:2px}
+.bv-s{font-size:13px;color:var(--text-2);margin-top:3px}
+.big-verdict.good{background:var(--good-soft);border-color:color-mix(in srgb,var(--good) 40%,transparent)}
+.big-verdict.good .bv-ic{background:var(--good);color:#fff}.big-verdict.good .bv-v{color:var(--good)}
+.big-verdict.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.big-verdict.bad .bv-ic{background:var(--bad);color:#fff}.big-verdict.bad .bv-v{color:var(--bad)}
+.modal{position:fixed;inset:0;z-index:60;display:none;place-items:center;padding:20px;background:rgba(5,8,15,.6);backdrop-filter:blur(6px)}
+.modal.on{display:grid;animation:in .25s ease}
+.modal-card{width:min(440px,100%);background:var(--panel);border:1px solid var(--line-2);border-radius:22px;padding:28px;text-align:center;box-shadow:var(--shadow)}
+.m-ic{width:76px;height:76px;border-radius:22px;margin:0 auto 14px;display:grid;place-items:center;color:#fff}
+.m-ic svg{width:42px;height:42px}
+.m-ic.good{background:var(--good);box-shadow:0 14px 34px -12px var(--good)}.m-ic.bad{background:var(--bad);box-shadow:0 14px 34px -12px var(--bad)}
+.m-k{font-size:12px;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.modal-card h2{font-family:var(--display);font-size:26px;margin:6px 0 6px;line-height:1.2}
+.modal-card h2.good{color:var(--good)}.modal-card h2.bad{color:var(--bad)}
+.m-p{color:var(--text-2);font-size:15px}
+.m-pattern{margin-top:14px;padding:10px 12px;border-radius:12px;background:var(--panel-2);font-size:13px;color:var(--text-2)}
+.m-pattern:empty{display:none}
+.m-btns{display:flex;gap:10px;justify-content:center;margin-top:20px}
+.m-note{margin-top:14px;font-size:11.5px;color:var(--text-3)}
 .mob-nav{display:none}
 .pill{display:none}
 
@@ -348,6 +373,10 @@ tr.best td:first-child{font-weight:600}
         <div class="result">
           <div class="card">
             <div class="card-h"><div><h3>Prediction</h3><div class="sub">Updates live as you change the inputs</div></div><span class="tag acc">XGBoost</span></div>
+            <div class="big-verdict idle" id="bigVerdict" role="status" aria-live="polite">
+              <div class="bv-ic"><svg><use href="#i-info"/></svg></div>
+              <div><div class="bv-k">Does the patient have thyroid disease?</div><div class="bv-v" id="bvV">Enter values to predict</div><div class="bv-s" id="bvS"></div></div>
+            </div>
             <div class="gauge-wrap">
               <svg class="gauge" viewBox="0 0 240 140" role="img" aria-labelledby="gTitle">
                 <title id="gTitle">Probability of thyroid disease</title>
@@ -471,6 +500,17 @@ tr.best td:first-child{font-weight:600}
 </div>
 <nav class="mob-nav" id="mobNav"></nav>
 <a class="pill" id="pill" href="#" aria-label="Jump to prediction result"><span class="pill-dot"></span><span id="pillTxt">–</span><b>View</b></a>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal-card">
+    <div class="m-ic" id="mIc"><svg><use href="#i-check"/></svg></div>
+    <div class="m-k">Prediction result</div>
+    <h2 id="mTitle">–</h2>
+    <div class="m-p" id="mP"></div>
+    <div class="m-pattern" id="mPat"></div>
+    <div class="m-btns"><button class="btn ghost" id="mWhy">See why</button><button class="btn pri" id="mClose">OK</button></div>
+    <div class="m-note">Student project · not a medical diagnosis</div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -668,7 +708,16 @@ function encodeRow(){
   return M.columns.map(c=>row[c]??0);
 }
 let last=null;
-function updatePill(p,pct){const el=$("#pill"); el.className="pill "+(p>=0.5?"bad":"good"); $("#pillTxt").textContent=(p>=0.5?"Disease likely · ":"No disease · ")+pct;}
+function updatePill(p,pct){const el=$("#pill"); el.className="pill "+(p>=0.5?"bad":"good"); $("#pillTxt").textContent=(p>=0.5?"Disease: YES · ":"Disease: NO · ")+pct;}
+function labPattern(){
+  const L=state.labs, tsh=L.TSH.on?L.TSH.v:null, t4=L.TT4.on?L.TT4.v:(L.FTI.on?L.FTI.v:null), t4hi=L.TT4.on?150:155, t4lo=L.TT4.on?60:65;
+  if(tsh===null) return "";
+  if(tsh>4.0 && (t4===null||t4<t4lo)) return "Lab pattern: high TSH"+(t4!==null?" with low T4":"")+" — looks like <b>hypothyroidism</b> (underactive thyroid).";
+  if(tsh>4.0) return "Lab pattern: high TSH with normal T4 — can fit <b>early / subclinical hypothyroidism</b>.";
+  if(tsh<0.4 && (t4===null||t4>t4hi)) return "Lab pattern: low TSH"+(t4!==null?" with high T4":"")+" — looks like <b>hyperthyroidism</b> (overactive thyroid).";
+  if(tsh<0.4) return "Lab pattern: low TSH with normal T4 — can fit <b>early / subclinical hyperthyroidism</b>.";
+  return "";
+}
 function predict(save){
   if(!validate()){ return; }
   const res=tcPredict(encodeRow()); last=res; const p=res.prob;
@@ -676,7 +725,11 @@ function predict(save){
   const pct=p>=0.999?">99.9%":p<=0.001?"<0.1%":(p*100).toFixed(1)+"%"; $("#gVal").textContent=pct; updatePill(p,pct);
   const sick=p>=0.5, v=$("#verdict");
   v.className="verdict "+(sick?"bad":"good");
-  v.innerHTML=`<svg><use href="#${sick?"i-alert":"i-check"}"/></svg><span>${sick?"Thyroid disease likely":"No thyroid disease detected"}</span>`;
+  v.innerHTML=`<svg><use href="#${sick?"i-alert":"i-check"}"/></svg><span>${sick?"Disease: YES":"Disease: NO"}</span>`;
+  const bv=$("#bigVerdict"); bv.className="big-verdict "+(sick?"bad":"good");
+  bv.querySelector(".bv-ic").innerHTML=`<svg><use href="#${sick?"i-alert":"i-check"}"/></svg>`;
+  $("#bvV").textContent = sick ? "YES — Thyroid disease detected" : "NO — Patient is healthy";
+  $("#bvS").textContent = sick ? `The model is ${pct} sure this patient has thyroid disease.` : `Only ${pct} chance of thyroid disease.`;
   ["rLo","rMd","rHi"].forEach(id=>$("#"+id).classList.remove("on"));
   $(p<0.3?"#rLo":p<=0.7?"#rMd":"#rHi").classList.add("on");
   /* explanation: merge *_measured into the lab */
@@ -686,8 +739,16 @@ function predict(save){
   $("#why").innerHTML = top.length? top.map(([k,val])=>{const w=Math.abs(val)/mx*50; const up=val>0;
     return `<div class="why-row"><span class="nm" title="${k}">${k}</span><div class="why-bar"><b style="${up?`left:50%;width:${w}%`:`right:50%;width:${w}%`};background:${up?"var(--s2)":"var(--s1)"}"></b></div><span class="vv">${up?"+":"−"}${Math.abs(val).toFixed(2)}</span></div>`;}).join("")
     : `<div class="empty">No single factor stands out.</div>`;
-  if(save) addHistory(p);
+  if(save){ addHistory(p); showModal(p,pct,sick); }
 }
+function showModal(p,pct,sick){
+  $("#mIc").className="m-ic "+(sick?"bad":"good"); $("#mIc").innerHTML=`<svg><use href="#${sick?"i-alert":"i-check"}"/></svg>`;
+  const t=$("#mTitle"); t.className=sick?"bad":"good"; t.textContent=sick?"Patient HAS thyroid disease":"Patient does NOT have thyroid disease";
+  $("#mP").innerHTML=`Probability of thyroid disease: <b>${pct}</b> · Risk: <b>${p<0.3?"Low":p<=0.7?"Moderate":"High"}</b>`;
+  $("#mPat").innerHTML=sick?labPattern():"";
+  $("#modal").classList.add("on"); $("#mClose").focus();
+}
+function closeModal(){$("#modal").classList.remove("on");}
 function addHistory(p){
   const h=store.get("tc-hist",[]); h.unshift({t:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),age:state.age,sex:state.sex,tsh:state.labs.TSH.on?state.labs.TSH.v:"–",p:+p.toFixed(4)});
   store.set("tc-hist",h.slice(0,25)); hist=h.slice(0,25); renderHistory(); toast("Prediction saved to history");
@@ -705,6 +766,10 @@ $("#exportBtn").onclick=()=>{
 function toast(msg){const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),1800);}
 
 $("#pill").onclick=e=>{e.preventDefault(); document.querySelector(".result").scrollIntoView({behavior:"smooth"});};
+$("#mClose").onclick=closeModal;
+$("#mWhy").onclick=()=>{closeModal(); document.querySelector("#why").closest(".card").scrollIntoView({behavior:"smooth",block:"center"});};
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal") closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape") closeModal();});
 /* events */
 let liveT; const live=()=>{clearTimeout(liveT); liveT=setTimeout(()=>predict(false),120);};
 $("#age").addEventListener("input",e=>{state.age=+e.target.value; live();});
@@ -717,7 +782,7 @@ LABS.forEach(l=>{
   $("#n-"+l.k).addEventListener("change",()=>render());
   $("#m-"+l.k).addEventListener("change",e=>{state.labs[l.k].on=e.target.checked; render(); live();});
 });
-$("#predictBtn").onclick=()=>{predict(true); if(window.innerWidth<980) document.querySelector(".result").scrollIntoView({behavior:"smooth"});};
+$("#predictBtn").onclick=()=>predict(true);
 $("#resetBtn").onclick=()=>{defaults(); render(); predict(false); toast("Form reset");};
 document.querySelectorAll("#presets button").forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.i];
   defaults(); state.age=p.age; state.sex=p.sex; state.ref=p.ref; p.flags.forEach(f=>state.flags[f]=true);
