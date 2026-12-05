@@ -1,6 +1,6 @@
 # Thyroid Disease Prediction using Machine Learning
 
-AI Group Project, The University of Lahore
+AI Group Project, The University of Lahore  
 Instructors: Sir Asif Ahsan, Sir M. Ahsan Shakeel
 
 | Member | SAP ID |
